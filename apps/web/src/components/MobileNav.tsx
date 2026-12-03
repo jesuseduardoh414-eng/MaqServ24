@@ -24,6 +24,7 @@ const NAV_ICONS: Record<string, IconName> = {
   '/servicios': 'box',
   '/categorias': 'grid',
   '/cotizador': 'calculator',
+  '/calculadoras': 'weight',
   '/quienes-somos': 'users',
   '/blog': 'article',
   '/contacto': 'chat',

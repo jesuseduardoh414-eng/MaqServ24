@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { COTIZADORES_SITIO } from '@maqserv/config';
 import { avisarNavegacion } from '@/components/Enlace';
 import { LANDINGS } from '@/lib/landings';
+import { CALCULADORAS_SITIO } from '@/lib/calculadoras';
 import { Icon, type IconName } from '@/components/Icon';
 import { A_LA_MEDIDA } from '@/lib/enlace-cotizar';
 
@@ -17,6 +18,8 @@ const plano = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
 const ATAJOS: Resultado[] = [
   // Un cotizador por categoría (2026-11-02), en el orden del menú.
   ...COTIZADORES_SITIO.map((c): Resultado => ({ href: `/cotizador/${c.clave}`, titulo: `Cotizar ${c.titulo.toLowerCase()}`, detalle: c.resumen, icono: 'calculator' })),
+  // Calculadoras interactivas (2026-12-03).
+  ...CALCULADORAS_SITIO.map((c): Resultado => ({ href: c.ruta, titulo: `Calculadora: ${c.nombre}`, detalle: c.resumen, icono: 'weight' })),
   { href: A_LA_MEDIDA, titulo: 'Pedir algo a la medida', detalle: 'Cuéntanos qué necesitas y te respondemos', icono: 'chat' },
 ];
 

@@ -4,6 +4,7 @@ import { getBlogs, getSectors } from '@/lib/api';
 import { getTheme, t } from '@/lib/theme';
 import { SITE_URL } from '@/lib/seo';
 import { LANDINGS } from '@/lib/landings';
+import { CALCULADORAS_MENU, CALCULADORAS_SITIO } from '@/lib/calculadoras';
 
 /**
  * /llms.txt: resumen del sitio en Markdown para asistentes y buscadores con
@@ -37,6 +38,9 @@ export async function GET() {
     `- [Cotizador en línea](${SITE_URL}/cotizador): ${t(theme, 'seo.quoter.description')}`,
     // Un cotizador por categoría (2026-11-02).
     ...COTIZADORES_SITIO.map((c) => `- [Cotizador de ${c.titulo.toLowerCase()}](${SITE_URL}/cotizador/${c.clave}): ${c.resumen}.`),
+    // Calculadoras interactivas (2026-12-03).
+    `- [${CALCULADORAS_MENU}](${SITE_URL}/calculadoras): calculadoras gratuitas para estimar los materiales de una obra.`,
+    ...CALCULADORAS_SITIO.map((c) => `- [${c.nombre}](${SITE_URL}${c.ruta}): ${c.resumen}`),
     `- [Quiénes somos](${SITE_URL}/quienes-somos): ${t(theme, 'seo.about.description')}`,
     `- [Contacto](${SITE_URL}/contacto): ${t(theme, 'seo.contact.description')}`,
     `- [Blog](${SITE_URL}/blog): ${t(theme, 'seo.blog.description')}`,

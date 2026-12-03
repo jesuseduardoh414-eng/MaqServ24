@@ -3,6 +3,7 @@ import { COTIZADORES_SITIO } from '@maqserv/config';
 import { getBlogs, getProducts, getSectors } from '@/lib/api';
 import { SITE_URL, esRutaPrivada } from '@/lib/seo';
 import { LANDINGS } from '@/lib/landings';
+import { CALCULADORAS_SITIO } from '@/lib/calculadoras';
 
 type Entrada = MetadataRoute.Sitemap[number];
 type Frecuencia = NonNullable<Entrada['changeFrequency']>;
@@ -17,6 +18,9 @@ const FIJAS: Array<[ruta: string, freq: Frecuencia, prio: number]> = [
   ...COTIZADORES_SITIO.map((c): [string, Frecuencia, number] => [`/cotizador/${c.clave}`, 'monthly', 0.8]),
   // Páginas de aterrizaje por servicio (lib/landings.ts).
   ...LANDINGS.map((l): [string, Frecuencia, number] => [l.ruta, 'monthly', 0.9]),
+  // Calculadoras interactivas (2026-12-03).
+  ['/calculadoras', 'monthly', 0.7],
+  ...CALCULADORAS_SITIO.map((c): [string, Frecuencia, number] => [c.ruta, 'monthly', 0.7]),
   ['/quienes-somos', 'monthly', 0.6],
   ['/contacto', 'monthly', 0.6],
   ['/preguntas-frecuentes', 'weekly', 0.6],

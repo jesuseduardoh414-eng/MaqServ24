@@ -9,6 +9,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 import { CookiesPreferencias } from '@/components/AvisoCookies';
 import { Icon } from '@/components/Icon';
 import { LANDINGS } from '@/lib/landings';
+import { CALCULADORAS_MENU, CALCULADORAS_SITIO } from '@/lib/calculadoras';
 import { telHref } from '@/lib/telefono';
 import { mapaHref } from '@/lib/direccion';
 import { fotoLigera } from '@/lib/foto';
@@ -93,9 +94,27 @@ export async function SiteHeader({ theme }: { theme: Theme }) {
       label: t(theme, 'nav.quoter'),
       children: menuCotizador(),
     },
-    { href: '/quienes-somos', label: t(theme, 'nav.about') },
-    { href: '/blog', label: t(theme, 'nav.blog') },
-    { href: '/contacto', label: t(theme, 'nav.contact') },
+    // Calculadoras interactivas (2026-12-03, pedido de dirección): el clic va a
+    // la portada /calculadoras; el submenú crece con lib/calculadoras.ts.
+    {
+      href: '/calculadoras',
+      label: CALCULADORAS_MENU,
+      // En escritorio no cabe el nombre completo (medido de 1200 a 1920 px).
+      labelCorto: 'Calculadoras',
+      children: CALCULADORAS_SITIO.map((c) => ({ href: c.ruta, label: c.nombre, description: c.resumen })),
+    },
+    // Nosotros (2026-12-03): con la pestaña de Calculadoras el menú ya no cabía
+    // en una línea; Quiénes somos, Blog y Contacto se juntan aquí (decisión del
+    // 2026-12-03). El clic en «Nosotros» abre Quiénes somos.
+    {
+      href: '/quienes-somos',
+      label: 'Nosotros',
+      children: [
+        { href: '/quienes-somos', label: t(theme, 'nav.about'), description: 'Quiénes somos y cómo trabajamos' },
+        { href: '/blog', label: t(theme, 'nav.blog'), description: 'Guías y novedades de maquinaria y materiales' },
+        { href: '/contacto', label: t(theme, 'nav.contact'), description: 'Escríbenos, llámanos o visítanos' },
+      ],
+    },
   ];
 
   return (

@@ -7,6 +7,12 @@ import { useEffect, useRef, useState } from 'react';
 export interface NavItem {
   href: string;
   label: string;
+  /**
+   * Nombre más corto solo para el menú de escritorio, donde el espacio no da
+   * para más (2026-12-03: «Calculadoras interactivas» → «Calculadoras»). El
+   * cajón del celular usa siempre `label`.
+   */
+  labelCorto?: string;
   /** Submenú. Si viene, el enlace abre un desplegable en vez de navegar directo. */
   children?: Array<{ href: string; label: string; description?: string }>;
 }
@@ -20,6 +26,9 @@ export function MainNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname() || '/';
   const isActive = (href: string) =>
     href === '/' ? pathname === '/' : pathname === href || pathname.startsWith(`${href}/`);
+  // Un grupo se marca si estás en cualquiera de sus páginas: «Nosotros» en /blog
+  // o en /contacto, «Soluciones» en una página de servicio.
+  const grupoActivo = (item: NavItem) => isActive(item.href) || Boolean(item.children?.some((c) => isActive(c.href)));
 
   return (
     // `hdr-nav`: por debajo del corte del header (1200px) la oculta el CSS y
@@ -51,7 +60,7 @@ export function MainNav({ items }: { items: NavItem[] }) {
           menú, si algún día vuelve a no caber, se derrame sobre el logo. */}
       {items.map((item) =>
         item.children?.length ? (
-          <NavDesplegable key={item.href} item={item} activo={isActive(item.href)} />
+          <NavDesplegable key={item.href} item={item} activo={grupoActivo(item)} />
         ) : (
           <Link
             key={item.href}
@@ -65,7 +74,7 @@ export function MainNav({ items }: { items: NavItem[] }) {
               borderBottom: isActive(item.href) ? '2px solid var(--color-primary)' : '2px solid transparent',
             }}
           >
-            {item.label}
+            {item.labelCorto ?? item.label}
           </Link>
         ),
       )}
@@ -138,7 +147,7 @@ function NavDesplegable({ item, activo }: { item: NavItem; activo: boolean }) {
           borderBottom: activo ? '2px solid var(--color-primary)' : '2px solid transparent',
         }}
       >
-        {item.label}
+        {item.labelCorto ?? item.label}
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={{ transform: abierto ? 'rotate(180deg)' : 'none', transition: 'transform .16s' }}>
           <polyline points="6 9 12 15 18 9" />
         </svg>

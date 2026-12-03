@@ -102,6 +102,9 @@ const PATHS = {
   volume: <><path d="M11 5 6 9H2.5v6H6l5 4z" /><path d="M15.5 8.5a5 5 0 0 1 0 7" /><path d="M18.5 5.5a9.5 9.5 0 0 1 0 13" /></>,
   volumeOff: <><path d="M11 5 6 9H2.5v6H6l5 4z" /><path d="m21.5 9.5-5 5" /><path d="m16.5 9.5 5 5" /></>,
   play: <path d="M8 5.5v13l10.5-6.5z" />,
+  // Calculadoras interactivas (2026-12-03): la pesa (volumen ↔ peso) y las flechas de «Invertir conversión».
+  weight: <><circle cx="12" cy="5" r="2.5" /><path d="M6.6 8h10.8a1.5 1.5 0 0 1 1.45 1.1l2.3 9a1.5 1.5 0 0 1-1.45 1.9H4.3a1.5 1.5 0 0 1-1.45-1.9l2.3-9A1.5 1.5 0 0 1 6.6 8z" /></>,
+  swap: <><path d="m3 8 4-4 4 4" /><path d="M7 4v16" /><path d="m21 16-4 4-4-4" /><path d="M17 20V4" /></>,
 } as const;
 
 export type IconName = keyof typeof PATHS;
