@@ -200,8 +200,7 @@ export function documentoCuerpo(d: DatosDocumento): string {
         <div class="tr g"><span>Total</span><span>${money2(calc.total)}</span></div>
       </div>`
         : ''}${porCotizar
-        // El nombre de la empresa del documento, no uno fijo (2026-12-08: el enlace es de Grupo PUCSA).
-        ? `<div class="czdoc-note">Lo marcado «Por cotizar» todavía no tiene precio de lista: ${esc(empresa.nombre)} le confirma su precio con la cotización.</div>`
+        ? '<div class="czdoc-note">Lo marcado «Por cotizar» todavía no tiene precio de lista: MAQSER24 le confirma su precio con la cotización.</div>'
         : ''}`
     : `<div class="czdoc-note">${d.notaSinPrecios ? esc(d.notaSinPrecios) : `Esta solicitud no incluye importes. Un asesor le enviará la
         cotización con precios y vigencia.`}</div>`;

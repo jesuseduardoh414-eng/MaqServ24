@@ -8,7 +8,6 @@ import { CotizadorPanel } from '@/app/cotizador/CotizadorPanel';
 import { AppCotizador } from './AppCotizador';
 import { CalculadoraEnlace } from './CalculadoraEnlace';
 import { leerPrellenado } from '@/lib/prellenado';
-import { MARCA_ENLACE, tabuladoresDelEnlace } from '@/lib/marca-enlace';
 
 /**
  * ACCESO DIRECTO A UN COTIZADOR (2026-10-29).
@@ -33,10 +32,6 @@ import { MARCA_ENLACE, tabuladoresDelEnlace } from '@/lib/marca-enlace';
  * LAS CALCULADORAS DE MATERIAL (2026-11-09): `calculadora-pavimento` y
  * `m3-a-toneladas` abren en el mismo marco, con el mismo menú. "Por el momento
  * solo se deben mostrar en el enlace": no están en el sitio ni en el panel.
- *
- * GRUPO PUCSA (2026-12-08): el enlace lleva la marca de Grupo PUCSA (logo y
- * nombre en el encabezado, el documento, las calculadoras y el ícono). El
- * sitio y el panel siguen siendo MAQSER24. Ver lib/marca-enlace.ts.
  */
 type Params = { params: Promise<{ llave: string; tipo: string }>; searchParams?: Promise<{ pre?: string | string[] }> };
 
@@ -53,7 +48,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     manifest: `/cotizar/${llave}/${c.clave}/manifest.webmanifest`,
     appleWebApp: { capable: true, title: c.titulo, statusBarStyle: 'black-translucent' },
     // Con tamaño: así el iPhone usa este y no el ícono general del panel.
-    icons: { apple: [{ url: `/pwa/pucsa-${c.clave}-180.png`, sizes: '180x180' }] },
+    icons: { apple: [{ url: `/pwa/${c.clave}-180.png`, sizes: '180x180' }] },
     // La dirección es la llave: que ningún buscador la guarde.
     robots: { index: false, follow: false },
     referrer: 'no-referrer',
@@ -94,9 +89,7 @@ export default async function CotizadorDirecto({ params, searchParams }: Params)
         // Otra categoría del menú = otra cotización, desde cero.
         key={c.clave}
         prellenar={prellenar}
-        // Con la marca de Grupo PUCSA: empresa del documento y textos (2026-12-08).
-        tabuladores={tabuladoresDelEnlace(tabuladores)}
-        logo={MARCA_ENLACE.logo}
+        tabuladores={tabuladores}
         entrada={c.tipo}
         categoria={c.clave}
         productos={productos}

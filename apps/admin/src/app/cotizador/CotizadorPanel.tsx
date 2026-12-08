@@ -78,7 +78,6 @@ export function CotizadorPanel({
   fichaId,
   app = false,
   prellenar,
-  logo: logoPropio,
 }: {
   tabuladores: Tabuladores;
   /** Con qué tabulador abre: el de maquinaria o el de triturados. */
@@ -102,8 +101,6 @@ export function CotizadorPanel({
   app?: boolean;
   /** Lo que mandó una calculadora del enlace con «Cotizar» (2026-11-27): abre con esos renglones. */
   prellenar?: Array<{ id: string; t: number }>;
-  /** El logo del documento, si no es el del panel (el enlace lleva el de Grupo PUCSA, 2026-12-08). */
-  logo?: string | null;
 }) {
   const branding = useBranding();
 
@@ -128,7 +125,7 @@ export function CotizadorPanel({
   }, []);
   // El documento se imprime sobre papel BLANCO: hace falta el logo para fondo
   // claro, no el del sidebar oscuro.
-  const logo = logoPropio ?? (branding.logoLight || branding.logoAlt || null);
+  const logo = branding.logoLight || branding.logoAlt || null;
 
   // Sin el contenedor de 1180px que traía: el encabezado queda alineado con el
   // de los demás módulos y la pantalla compartida toma el ancho del panel.

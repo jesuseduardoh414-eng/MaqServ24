@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from '@/components/Enlace';
 import { CALCULADORAS_ENLACE, COTIZADORES_SITIO, calculadoraDelEnlace, cotizadorDelSitio } from '@maqserv/config';
 import { IconoCotizador } from '@maqserv/ui';
-import { MARCA_ENLACE } from '@/lib/marca-enlace';
+import { useBranding } from '@/components/branding';
 
 /**
  * El marco del acceso directo (2026-10-29): sin menú lateral, con el cambio
@@ -27,11 +27,6 @@ import { MARCA_ENLACE } from '@/lib/marca-enlace';
  * menú del navegador (Chrome: ⋮ → Agregar a la pantalla principal; Safari:
  * Compartir → Agregar a inicio): el manifiesto y el service worker se quedan.
  * Tampoco sale la barrita propia de Chrome, que se apaga aquí.
- *
- * GRUPO PUCSA (2026-12-08): arriba va el logo de Grupo PUCSA, no el de
- * MAQSER24 (lib/marca-enlace.ts). Está hecho para fondo blanco —sus letras
- * son azul marino—, así que va sobre una placa blanca: se lee igual en el
- * modo oscuro y en el claro.
  */
 export function AppCotizador({ clave, llave, nombre, children }: {
   /** El cotizador abierto (maquinaria, agua, acarreos…) o la calculadora. */
@@ -42,6 +37,7 @@ export function AppCotizador({ clave, llave, nombre, children }: {
   nombre: string | null;
   children: ReactNode;
 }) {
+  const branding = useBranding();
   const calc = calculadoraDelEnlace(clave);
   const actual = cotizadorDelSitio(clave) ?? COTIZADORES_SITIO[0];
   // Lo que dice el botón del menú: el cotizador o la calculadora abierta.
@@ -75,6 +71,8 @@ export function AppCotizador({ clave, llave, nombre, children }: {
     };
   }, [abierto]);
 
+  const logo = branding.logoLight || branding.logoAlt || null;
+
   // Un renglón del menú (cotizador o calculadora): ícono, nombre, resumen y la palomita si está abierto.
   const opcion = (c: { clave: string; titulo: string; resumen: string; icono: string }, on: boolean) => (
     <Link
@@ -102,11 +100,7 @@ export function AppCotizador({ clave, llave, nombre, children }: {
       <style>{CSS}</style>
       <header className="cza-h">
         <div className="cza-marca">
-          {/* Sin placa: directo sobre el fondo, con su versión para modo oscuro y para modo claro. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="cza-marca-osc" src={MARCA_ENLACE.logoEncabezado} alt={MARCA_ENLACE.nombre} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="cza-marca-clr" src={MARCA_ENLACE.logoEncabezadoClaro} alt="" aria-hidden="true" />
+          {logo ? <img src={logo} alt="MAQSER24" /> : <b>MAQSER24</b>}
         </div>
 
         <div className="cza-menu" ref={menuRef}>
@@ -155,11 +149,8 @@ const CSS = `
 .cza{ min-height:100vh; background:var(--adm-page); color:var(--adm-text); }
 .cza-h{ position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:12px;
   padding:calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px; background:var(--adm-page); border-bottom:1px solid var(--adm-border); }
-.cza-marca{ flex:none; display:flex; align-items:center; }
-.cza-marca img{ height:40px; width:auto; display:block; }
-.cza-marca .cza-marca-clr{ display:none; }
-:root[data-theme="light"] .cza-marca .cza-marca-osc{ display:none; }
-:root[data-theme="light"] .cza-marca .cza-marca-clr{ display:block; }
+.cza-marca img{ height:26px; width:auto; display:block; }
+.cza-marca b{ font-size:15px; letter-spacing:.04em; }
 .cza-menu{ position:relative; min-width:0; }
 .cza-menu-btn{ display:flex; align-items:center; gap:10px; min-height:44px; max-width:100%; padding:4px 12px 4px 10px; border-radius:10px;
   border:1px solid var(--adm-border); background:transparent; color:var(--adm-text); cursor:pointer; text-align:left; font:inherit; }

@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { llaveValida, cotizadorDirecto } from '@/lib/acceso-directo';
-import { MARCA_ENLACE } from '@/lib/marca-enlace';
 
 /**
  * El manifiesto para instalar el acceso directo (2026-10-29). Lleva la llave
@@ -18,21 +17,20 @@ export async function GET(_req: Request, { params }: { params: Promise<{ llave: 
   const nombre = c.titulo;
   const manifiesto = {
     id: `/cotizar/${c.clave}`,
-    // Grupo PUCSA desde 2026-12-08 (lib/marca-enlace.ts). El `id` no cambia: lo ya instalado se actualiza.
-    name: `Cotizador de ${nombre.toLowerCase()} · ${MARCA_ENLACE.nombre}`,
+    name: `Cotizador de ${nombre.toLowerCase()} · MAQSER24`,
     short_name: nombre,
-    description: `Acceso directo al cotizador de ${nombre.toLowerCase()} de ${MARCA_ENLACE.nombre}.`,
+    description: `Acceso directo al cotizador de ${nombre.toLowerCase()} de MAQSER24.`,
     lang: 'es-MX',
     start_url: `/cotizar/${llave}/${c.clave}`,
     scope: '/',
     display: 'standalone',
     orientation: 'portrait',
-    background_color: '#ffffff',
+    background_color: '#0b0d11',
     theme_color: '#0b0d11',
     icons: [
-      { src: `/pwa/pucsa-${c.clave}-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
-      { src: `/pwa/pucsa-${c.clave}-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
-      { src: `/pwa/pucsa-${c.clave}-mask-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: `/pwa/${c.clave}-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: `/pwa/${c.clave}-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: `/pwa/${c.clave}-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
   return new NextResponse(JSON.stringify(manifiesto), {
