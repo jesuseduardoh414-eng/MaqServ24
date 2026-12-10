@@ -1,4 +1,5 @@
 import {
+  EQUIPO_A_MANO,
   porZona,
   SERVICIO_A_MANO,
   type CatalogoMaquinaria,
@@ -30,6 +31,8 @@ export interface LineaEquipo {
   precioHora: string;
   /** Flete por equipo negociado desde el desglose de Solicitudes (2026-10-23). Se conserva al volver a cotizar. */
   flete?: number | null;
+  /** «Otro equipo» (id `custom`, 2026-12-10): el nombre que se escribió. */
+  nombre?: string;
 }
 
 export interface LineaServicio {
@@ -121,6 +124,9 @@ export const nuevoUid = (): number => siguiente++;
 export const lineaDeEquipo = (id: string): LineaEquipo => ({
   uid: nuevoUid(), tipo: 'equipo', id, dias: 1, horas: 0, cantidad: 1, precioHora: '',
 });
+
+/** «Otro equipo» (2026-12-10): el que no está en la lista; nombre, costo por hora y flete a mano. */
+export const lineaDeEquipoAMano = (): LineaEquipo => ({ ...lineaDeEquipo(EQUIPO_A_MANO), nombre: '' });
 
 export const lineaDeServicio = (cat: CatalogoMaquinaria, id: string): LineaServicio => {
   const sv = cat.servicios.find((s) => s.id === id);
@@ -257,6 +263,7 @@ export function aPartidas(lineas: LineaCotizador[]): PartidaCotizador[] {
           cantidad: l.cantidad,
           precio_hora: num(l.precioHora) || null,
           ...(l.flete ? { flete: l.flete } : {}),
+          ...(l.id === EQUIPO_A_MANO ? { nombre: (l.nombre ?? '').trim() } : {}),
         };
       case 'servicio':
         return {
@@ -294,6 +301,7 @@ export function aLineas(partidas: PartidaCotizador[]): LineaCotizador[] {
           dias: p.dias ?? 0, horas: p.horas ?? 0, cantidad: p.cantidad ?? 1,
           precioHora: p.precio_hora ? String(p.precio_hora) : '',
           flete: p.flete ?? null,
+          ...(p.id === EQUIPO_A_MANO ? { nombre: p.nombre ?? '' } : {}),
         };
       case 'servicio':
         return { uid: nuevoUid(), tipo: 'servicio', id: p.id, precio: p.precio ? String(p.precio) : '', cantidad: p.cantidad ?? 1, zona: p.zona ?? '', nombre: p.nombre ?? '', unidad: p.unidad ?? '', ...(p.categoria ? { categoria: p.categoria } : {}), ...(p.entrega ? { entrega: p.entrega } : {}) };

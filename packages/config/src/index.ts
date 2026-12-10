@@ -229,6 +229,8 @@ export {
   type RenglonCotizacion,
   type CalculoCotizacion,
   SERVICIO_A_MANO,
+  EQUIPO_A_MANO,
+  equipoAMano,
   ENTREGAS_A_MANO,
   conceptoAMano,
   pagoSchema,

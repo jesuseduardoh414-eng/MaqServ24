@@ -21,6 +21,7 @@ import {
   soloVisibles,
   trituradosDe,
   SERVICIO_A_MANO,
+  EQUIPO_A_MANO,
   type CalculoCotizacion,
   type CatalogoCotizador,
   type CatalogoMaquinaria,
@@ -46,6 +47,7 @@ import {
   formaDe,
   lineaDeBanco,
   lineaDeEquipo,
+  lineaDeEquipoAMano,
   lineaDeMaterial,
   lineaDeServicio,
   lineaDeServicioAMano,
@@ -499,6 +501,8 @@ export function Cotizador({ catalogo, variante, inicial, lineasIniciales, empres
             mostrarPrecios={preciosEnPasos}
             alternar={(ids) => alternar((l) => l.tipo === 'equipo' && ids.includes(l.id), () => lineaDeEquipo(ids[0]))}
             agregarOtra={(id) => agregar(lineaDeEquipo(id))}
+            // «Otro equipo» (2026-12-10): solo en el enlace, que no guarda; el panel guarda y reparte por equipo de la lista.
+            agregarAMano={editarPrecios && soloPrecios ? () => agregar(lineaDeEquipoAMano()) : undefined}
           />
           {lineas.some((l) => l.tipo === 'equipo') ? (
             <PasoDuracion
@@ -1541,6 +1545,11 @@ function validar(
   }
 
   if (clave === 'duracion') {
+    // «Otro equipo» (2026-12-10): sin nombre o sin costo por hora saldría un renglón mudo o en cero.
+    const otros = lineas.filter((l): l is LineaEquipo => l.tipo === 'equipo' && l.id === EQUIPO_A_MANO);
+    if (otros.some((l) => !(l.nombre ?? '').trim())) return 'Ponle nombre al equipo que escribiste a mano.';
+    const sinCosto = otros.find((l) => num(l.precioHora) <= 0);
+    if (sinCosto) return `Captura el costo por hora de ${(sinCosto.nombre ?? '').trim()}.`;
     const sinTiempo = lineas.filter((l) => l.tipo === 'equipo' && l.dias < 1 && l.horas < 1);
     return sinTiempo.length > 0 ? 'Hay equipos sin días ni horas: sin duración no se pueden cotizar.' : null;
   }

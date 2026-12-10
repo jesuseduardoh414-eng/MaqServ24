@@ -175,10 +175,13 @@ export function Tarjeta({
   deshabilitada = false,
   onClick,
   onAgregarOtra,
+  punteada = false,
 }: {
   icono: string;
   titulo: string;
   nota?: string;
+  /** Borde punteado (2026-12-10): la tarjeta que agrega algo escrito a mano, como «Otro equipo». */
+  punteada?: boolean;
   /** No se puede elegir (el agua fuera de zona, 2026-10-29); la nota dice por qué. */
   deshabilitada?: boolean;
   /** Cuántas partidas hay de esto. 0 = sin elegir. */
@@ -204,6 +207,7 @@ export function Tarjeta({
         type="button"
         className="cz-pick"
         data-on={activa ? '1' : '0'}
+        data-otro={punteada ? '1' : undefined}
         aria-pressed={modo === 'alternar' || modo === 'opcion' ? activa : undefined}
         disabled={deshabilitada}
         onClick={onClick}

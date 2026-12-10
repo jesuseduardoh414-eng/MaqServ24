@@ -348,6 +348,8 @@ export const partidaMaquinariaSchema = z.discriminatedUnion('tipo', [
      * del desglose en Solicitudes). `null` o 0 = el del tabulador.
      */
     flete: z.number().min(0).max(10_000_000).nullable().optional(),
+    /** Equipo escrito a mano (id `custom`, 2026-12-10): el que no está en la lista. Trae su nombre. */
+    nombre: z.string().max(120).optional(),
   }),
   z.object({
     tipo: z.literal('servicio'),
@@ -664,7 +666,8 @@ export function faltaZona(cat: CatalogoCotizador, partidas: PartidaCotizador[], 
  * segunda implementación del motor y volveríamos al problema original.
  */
 export function calcularEquipo(cat: CatalogoMaquinaria, p: Extract<PartidaMaquinaria, { tipo: 'equipo' }>) {
-  const eq = equipoDe(cat, p.id);
+  const aMano = p.id === EQUIPO_A_MANO;
+  const eq = aMano ? equipoAMano(p.nombre) : equipoDe(cat, p.id);
   const jornada = cat.jornada_horas;
   const dias = entero(p.dias, 0);
   const horas = entero(p.horas, 0, jornada - 1);
@@ -683,10 +686,12 @@ export function calcularEquipo(cat: CatalogoMaquinaria, p: Extract<PartidaMaquin
   const horasTotales = horasPorEquipo * cantidad;
   const tiempo = horasTotales * tarifaHora;
   const fleteNegociado = p.flete !== null && p.flete !== undefined && Number(p.flete) > 0;
-  const fleteUnit = !cobraFlete(cat) ? 0 : fleteNegociado ? decimal(p.flete) : eq ? Number(cat.fletes[eq.flete_tipo] ?? 0) : 0;
+  // El escrito a mano lleva el flete que se escribió, y ninguno si se dejó vacío.
+  const fleteUnit = aMano ? (fleteNegociado ? decimal(p.flete) : 0)
+    : !cobraFlete(cat) ? 0 : fleteNegociado ? decimal(p.flete) : eq ? Number(cat.fletes[eq.flete_tipo] ?? 0) : 0;
   const flete = activo ? fleteUnit * cantidad : 0;
   return {
-    eq, jornada, dias, horas, cantidad,
+    eq, aMano, jornada, dias, horas, cantidad,
     tarifaDia, tarifaHora, horasPedidas, horasPorEquipo, horasTotales, minimo, notaMinimo, tiempo,
     fleteUnit, flete, activo, negociado,
   };
@@ -736,6 +741,21 @@ function condicionesMaquinaria(cat: CatalogoMaquinaria, partidas: PartidaMaquina
 
 /** Clave del servicio escrito a mano (panel): no está en el tabulador. */
 export const SERVICIO_A_MANO = 'custom';
+
+/**
+ * OTRO EQUIPO (2026-12-10, pedido del dueño: «agregar un editable donde
+ * pueda poner el equipo que no tenga en mi lista de precios, ej. Grúa 20 ton;
+ * que pueda editar costo por hora y costo de flete»). Se cotiza igual que los
+ * de la lista (por hora, con el mínimo), con el costo por hora y el flete que
+ * se escriben. Sin flete escrito, no lleva flete.
+ */
+export const EQUIPO_A_MANO = 'custom';
+
+/** El equipo escrito a mano, como si estuviera en la lista. Null si todavía no tiene nombre. */
+export function equipoAMano(nombre: string | null | undefined): EquipoCotizador | null {
+  const n = (nombre ?? '').trim();
+  return n ? { id: EQUIPO_A_MANO, nombre: n, icono: 'personalizado', flete_tipo: n, precio_hora: 0 } : null;
+}
 
 /**
  * CÓMO SE ENTREGA LO ESCRITO A MANO (2026-11-10, el dueño: "cómo se va a
@@ -790,10 +810,13 @@ export function calcularMaquinaria(
         detalle: [c.notaMinimo ?? 'Por hora', c.cantidad > 1 ? `${c.cantidad} equipos` : ''].filter(Boolean).join(' · '),
       });
       // Flete apagado (2026-10-29): sin renglón, en vez de un flete en $0.
-      if (cobraFlete(cat)) renglones.push({
+      // El escrito a mano (2026-12-10): solo si se le escribió flete.
+      if (c.aMano ? c.flete > 0 : cobraFlete(cat)) renglones.push({
         clase: 'flete',
         id: c.eq.id,
-        concepto: `FLETE ${c.eq.flete_tipo.toUpperCase()} A OBRA (IDA Y VUELTA)`,
+        concepto: c.aMano
+          ? `FLETE DE ${c.eq.nombre.toUpperCase()} A OBRA (IDA Y VUELTA)`
+          : `FLETE ${c.eq.flete_tipo.toUpperCase()} A OBRA (IDA Y VUELTA)`,
         unidad: 'SERV',
         cantidad: c.cantidad,
         pu: r2(c.fleteUnit),

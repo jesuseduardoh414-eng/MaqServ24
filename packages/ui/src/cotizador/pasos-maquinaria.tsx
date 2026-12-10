@@ -5,6 +5,7 @@ import {
   cobraFlete,
   conUnidad,
   ENTREGAS_A_MANO,
+  EQUIPO_A_MANO,
   gruposDeEquipos,
   minimoHorasDe,
   porZona,
@@ -67,10 +68,16 @@ export function PasoEquipos({
   lineas,
   alternar,
   agregarOtra,
+  agregarAMano,
   mostrarPrecios,
 }: {
   cat: CatalogoMaquinaria;
   lineas: LineaMaquinaria[];
+  /**
+   * «Otro equipo» (2026-12-10): agrega uno que no está en la lista, con nombre,
+   * costo por hora y flete a mano. Solo donde se pueden cambiar precios.
+   */
+  agregarAMano?: () => void;
   /**
    * Elige el equipo o, si ya estaba elegido, lo quita. Con capacidades
    * (2026-11-18) llegan todas las del grupo: la primera es la que se elige.
@@ -113,6 +120,17 @@ export function PasoEquipos({
             />
           );
         })}
+        {agregarAMano ? (
+          <Tarjeta
+            icono="personalizado"
+            titulo="Otro equipo"
+            nota="Escribe nombre, costo por hora y flete"
+            n={lineas.filter((l) => l.tipo === 'equipo' && l.id === EQUIPO_A_MANO).length}
+            modo="agregar"
+            punteada
+            onClick={agregarAMano}
+          />
+        ) : null}
       </div>
     </div>
   );
@@ -166,14 +184,21 @@ export function PasoDuracion({
           cantidad: l.cantidad, precio_hora: num(l.precioHora) || null,
           // El flete negociado (2026-11-20): sin esto la pantalla enseñaba el del tabulador.
           flete: l.flete ?? null,
+          // «Otro equipo» todavía sin nombre: se calcula igual mientras se escribe.
+          ...(l.id === EQUIPO_A_MANO ? { nombre: l.nombre?.trim() || 'Otro equipo' } : {}),
         });
         if (!c.eq) return null;
+        const aMano = c.aMano;
+        // El escrito a mano lleva flete solo si se le escribió.
+        const conFleteAqui = aMano ? c.fleteUnit > 0 : conFlete;
         return (
           <Linea
             key={l.uid}
             icono={c.eq.icono}
             titulo={c.eq.nombre}
-            nota={conFlete ? `Flete ${c.eq.flete_tipo} · operador y diésel incluidos` : 'Operador y diésel incluidos'}
+            nota={aMano
+              ? 'No está en la lista · operador y diésel incluidos'
+              : conFlete ? `Flete ${c.eq.flete_tipo} · operador y diésel incluidos` : 'Operador y diésel incluidos'}
             insignia={c.activo ? `${c.horasTotales} h` : null}
             onQuitar={() => quitar(l.uid)}
             dinero={
@@ -184,7 +209,7 @@ export function PasoDuracion({
                     valor={money(c.tiempo)}
                   />
                   {c.notaMinimo ? <Renglon texto={c.notaMinimo} valor="" /> : null}
-                  {conFlete ? (
+                  {conFleteAqui ? (
                     <Renglon
                       texto={`Flete ida y vuelta${l.cantidad > 1 ? ` × ${l.cantidad}` : ''}`}
                       valor={money(c.flete)}
@@ -200,6 +225,20 @@ export function PasoDuracion({
               )
             }
           >
+            {aMano ? (
+              <Campo label="Nombre del equipo" req ancho="full">
+                {(id) => (
+                  <ShInput
+                    id={id}
+                    placeholder="Ej. Grúa 20 ton"
+                    maxLength={120}
+                    autoFocus={!l.nombre}
+                    value={l.nombre ?? ''}
+                    onChange={(e) => actualizar(l.uid, { nombre: e.target.value })}
+                  />
+                )}
+              </Campo>
+            ) : null}
             {(() => {
               const g = grupoDe(l.id);
               if (!g) return null;
@@ -244,15 +283,16 @@ export function PasoDuracion({
               <span className="cz-lbl">Equipos</span>
               <Contador valor={l.cantidad} min={1} ariaLabel="equipos" onChange={(v) => actualizar(l.uid, { cantidad: v })} />
             </div>
-            {editarPrecios ? (
+            {editarPrecios || aMano ? (
               <Campo
                 label="Costo / hora"
-                help={c.negociado ? 'Precio negociado' : 'Del tabulador vigente'}
+                req={aMano}
+                help={aMano ? 'Con operador y diésel' : c.negociado ? 'Precio negociado' : 'Del tabulador vigente'}
               >
                 <NumeroTexto
                   decimal
                   ariaLabel="costo por hora"
-                  placeholder={String(Math.round(c.tarifaHora * 100) / 100)}
+                  placeholder={aMano ? 'Ej. 1500' : String(Math.round(c.tarifaHora * 100) / 100)}
                   valor={l.precioHora}
                   onChange={(v) => actualizar(l.uid, { precioHora: v })}
                 />
@@ -261,14 +301,14 @@ export function PasoDuracion({
             {/* Flete de esta cotización (2026-11-20, el dueño: «costo de flete que sea
                 editable para los bull; igual para las excavadoras»): cambia con la
                 distancia y con la cama baja que pide cada capacidad. Vacío = el de Tarifas. */}
-            {editarPrecios && conFlete ? (
+            {(editarPrecios && conFlete) || aMano ? (
               <Campo
                 label={`Flete ida y vuelta${l.cantidad > 1 ? ' (por equipo)' : ''}`}
-                help={l.flete ? 'Flete negociado' : 'Del tabulador vigente'}
+                help={aMano ? 'Opcional: vacío, no lleva flete' : l.flete ? 'Flete negociado' : 'Del tabulador vigente'}
               >
                 <NumeroTexto
                   ariaLabel="flete ida y vuelta"
-                  placeholder={String(Math.round(Number(cat.fletes[c.eq.flete_tipo] ?? 0)))}
+                  placeholder={aMano ? 'Ej. 3500' : String(Math.round(Number(cat.fletes[c.eq.flete_tipo] ?? 0)))}
                   valor={l.flete ? String(l.flete) : ''}
                   onChange={(v) => actualizar(l.uid, { flete: num(v) || null })}
                 />

@@ -100,6 +100,9 @@ export const COTIZADOR_CSS = `
 .cz-mejorar a{ color:var(--cz-accent); font-weight:600; white-space:nowrap; }
 /* No se puede elegir aquí (el agua fuera de zona): se ve apagada y no se mueve. */
 .cz-pick:disabled{ opacity:.55; cursor:not-allowed; transform:none; box-shadow:none; border-color:var(--cz-border); }
+/* «Otro equipo» (2026-12-10): punteada mientras no se usa. */
+.cz-pick[data-otro="1"]{ border-style:dashed; }
+.cz-pick[data-otro="1"][data-on="1"]{ border-style:solid; }
 .cz-pick[data-on="1"]{ border-color:var(--cz-accent); background:var(--cz-accent-soft);
   box-shadow:0 0 0 1px var(--cz-accent) inset, 0 14px 30px -22px color-mix(in srgb, var(--cz-accent) 80%, transparent); }
 .cz-pick .ico{ color:var(--cz-accent); display:grid; place-items:center; width:46px; height:46px; border-radius:12px;
