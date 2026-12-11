@@ -143,7 +143,7 @@ export function partidasDe(tipo: CotizadorTipo, crudas: unknown[]): PartidaCotiz
  *    la obra, no la que mande el navegador; fuera de las zonas no se ofrece.
  */
 export function partidasPublicas(tipo: CotizadorTipo, crudas: unknown[], cat: CatalogoCotizador, municipio = ''): PartidaCotizador[] {
-  const partidas = partidasDe(tipo, crudas);
+  const partidas = partidasDe(tipo, crudas).map(sinTextosPropios);
   const zonaObra = cat.tipo === 'maquinaria' ? zonaDeMunicipio(cat, municipio)?.id : undefined;
   // Los triturados, con su tabulador: el de la cotización o el que viaja con la de maquinaria (2026-11-03).
   const tri = trituradosDe(cat);
@@ -211,6 +211,16 @@ export function partidasPublicas(tipo: CotizadorTipo, crudas: unknown[], cat: Ca
   const falta = faltaZona(cat, limpias, municipio) ?? faltaMinimoCamion(cat, limpias);
   if (falta) throw new BadRequestException(falta);
   return limpias;
+}
+
+/**
+ * Sin los textos escritos a mano (2026-12-10): cambiar lo que dice un renglón
+ * del documento es del enlace; quien pide desde el sitio no escribe el
+ * documento que MAQSER24 le manda.
+ */
+function sinTextosPropios(p: PartidaCotizador): PartidaCotizador {
+  const { concepto: _c, concepto_flete: _f, ...resto } = p as PartidaCotizador & { concepto?: string; concepto_flete?: string };
+  return resto as PartidaCotizador;
 }
 
 /** Lo que el cotizador del sitio escribe cuando el material no se lleva a obra. */

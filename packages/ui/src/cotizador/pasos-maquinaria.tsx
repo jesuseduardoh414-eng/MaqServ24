@@ -3,6 +3,9 @@
 import {
   calcularEquipo,
   cobraFlete,
+  conceptoFleteEquipo,
+  conceptoRenta,
+  conceptoServicio,
   conUnidad,
   ENTREGAS_A_MANO,
   EQUIPO_A_MANO,
@@ -21,7 +24,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { money, money2, precioEnPantalla as dinero } from './formato';
-import { Campo, Chip, Contador, Linea, NumeroTexto, Renglon, Tarjeta } from './piezas';
+import { Campo, Chip, Contador, Linea, NumeroTexto, Renglon, Tarjeta, type TextoDeLinea } from './piezas';
 import { ShInput } from '../shadcn/input';
 import { num, type LineaEquipo, type LineaMaquinaria, type LineaServicio } from './estado';
 
@@ -154,6 +157,7 @@ export function PasoDuracion({
   quitar,
   mostrarPrecios,
   editarPrecios = false,
+  editarTextos = false,
 }: {
   cat: CatalogoMaquinaria;
   lineas: LineaMaquinaria[];
@@ -162,6 +166,8 @@ export function PasoDuracion({
   mostrarPrecios: boolean;
   /** Solo el panel cambia el costo/hora de una cotización (2026-10-29); el sitio lo ve. */
   editarPrecios?: boolean;
+  /** El enlace (2026-12-10): el texto de la renta y del flete en el documento se escribe a mano. */
+  editarTextos?: boolean;
 }) {
   const equipos = lineas.filter((l): l is LineaEquipo => l.tipo === 'equipo');
   const minimo = minimoHorasDe(cat);
@@ -191,6 +197,15 @@ export function PasoDuracion({
         const aMano = c.aMano;
         // El escrito a mano lleva flete solo si se le escribió.
         const conFleteAqui = aMano ? c.fleteUnit > 0 : conFlete;
+        // Cómo salen la renta y el flete en el documento (2026-12-10): se tocan en la nota gris.
+        const textos: TextoDeLinea[] | undefined = editarTextos
+          ? [
+              { etiqueta: 'Renta', escrito: l.concepto, deSiempre: conceptoRenta(c.eq), poner: (v) => actualizar(l.uid, { concepto: v }) },
+              ...(conFleteAqui
+                ? [{ etiqueta: 'Flete', escrito: l.conceptoFlete, deSiempre: conceptoFleteEquipo(c.eq, aMano), poner: (v: string | undefined) => actualizar(l.uid, { conceptoFlete: v }) }]
+                : []),
+            ]
+          : undefined;
         return (
           <Linea
             key={l.uid}
@@ -199,6 +214,7 @@ export function PasoDuracion({
             nota={aMano
               ? 'No está en la lista · operador y diésel incluidos'
               : conFlete ? `Flete ${c.eq.flete_tipo} · operador y diésel incluidos` : 'Operador y diésel incluidos'}
+            textos={textos}
             insignia={c.activo ? `${c.horasTotales} h` : null}
             onQuitar={() => quitar(l.uid)}
             dinero={
@@ -352,6 +368,7 @@ export function PasoServicios({
   quitar,
   mostrarPrecios,
   editarPrecios = false,
+  editarTextos = false,
   municipio,
   elegirZona,
   agregarOtro,
@@ -365,6 +382,8 @@ export function PasoServicios({
   mostrarPrecios: boolean;
   /** Solo el panel cambia el precio de un servicio en la cotización (2026-10-29). */
   editarPrecios?: boolean;
+  /** El enlace (2026-12-10): el texto del servicio en el documento se escribe a mano. */
+  editarTextos?: boolean;
   /** El municipio de la obra: el agua se cobra según su zona (2026-10-29). */
   municipio: string;
   /** Panel: la zona se puede cambiar a mano. En el sitio sale sola del municipio. */
@@ -412,6 +431,9 @@ export function PasoServicios({
                 icono={sv.icono}
                 titulo={sv.nombre}
                 nota={nota}
+                textos={editarTextos
+                  ? [{ etiqueta: 'Concepto', escrito: l.concepto, deSiempre: conceptoServicio(sv, deZona ? zona : null), poner: (v) => actualizar(l.uid, { concepto: v }) }]
+                  : undefined}
                 onQuitar={() => quitar(l.uid)}
                 dinero={
                   mostrarPrecios ? (

@@ -158,6 +158,28 @@ export const COTIZADOR_CSS = `
   border-radius:999px; padding:6px 11px; font-size:12px; font-weight:600; cursor:pointer; }
 .cz-chip:hover{ border-color:var(--cz-accent); color:var(--cz-text); }
 .cz-chip[data-on="1"]{ background:var(--cz-accent); border-color:var(--cz-accent); color:var(--cz-accent-fg); }
+/* Los textos del documento, a mano (2026-12-10): la nota gris de la tarjeta se
+   toca (✎) y abre sus campos; en el documento, «Editar textos del documento». */
+.cz-line-h .nm .cz-nota-ed{ display:block; margin-top:3px; padding:2px 0; border:0;
+  background:none; color:var(--cz-muted); font:inherit; font-size:12px; line-height:1.45; text-align:left; cursor:pointer; }
+.cz-line-h .nm .cz-nota-ed span{ display:inline; margin:0; font-size:12px; text-decoration:underline dotted;
+  text-decoration-color:color-mix(in srgb, var(--cz-muted) 60%, transparent); text-underline-offset:3px; overflow-wrap:anywhere; }
+.cz-line-h .nm .cz-nota-ed svg{ display:inline-block; vertical-align:-2px; margin-left:6px; color:var(--cz-accent); }
+.cz-line-h .nm .cz-nota-ed:hover span, .cz-line-h .nm .cz-nota-ed[aria-expanded="true"] span{ color:var(--cz-text); }
+.cz-line-h .nm .cz-nota-ed:focus-visible{ outline:2px solid var(--cz-accent); outline-offset:2px; border-radius:4px; }
+.cz-textos{ display:grid; gap:12px; margin:0 0 16px; padding:12px 14px; border-radius:calc(var(--cz-radius) - 2px);
+  border:1px dashed color-mix(in srgb, var(--cz-accent) 45%, var(--cz-border)); background:var(--cz-surface); }
+.cz-textos > .cz-help{ margin:0; line-height:1.5; }
+.cz-texto{ display:grid; gap:6px; }
+.cz .cz-texto textarea{ min-height:0; overflow:hidden; resize:none; }
+.cz-texto[data-mayus="1"] textarea, .cz-texto[data-mayus="1"] input{ text-transform:uppercase; }
+.cz-original{ justify-self:start; display:inline-flex; align-items:center; gap:5px; padding:2px 0; border:0; background:none;
+  color:var(--cz-accent); font:inherit; font-size:12px; font-weight:600; cursor:pointer; }
+.cz-doc-textos{ display:grid; gap:12px; margin-top:14px; }
+.cz-textos-doc{ margin:0; }
+.cz-textos-h{ margin:6px 0 0; font-size:13px; font-weight:700; }
+.cz-textos-bloque{ display:grid; gap:10px; padding-top:10px; border-top:1px solid var(--cz-border); }
+.cz-textos-h + .cz-textos-bloque{ border-top:0; padding-top:0; }
 .cz-money{ margin-top:16px; padding:12px 14px; border-radius:calc(var(--cz-radius) - 2px); background:var(--cz-surface); display:grid; gap:5px; }
 .cz-money .mr{ display:flex; justify-content:space-between; gap:12px; font-size:12.5px; color:var(--cz-muted); font-variant-numeric:tabular-nums; }
 .cz-money .mr.sub{ color:var(--cz-text); font-weight:800; font-size:14.5px; margin-top:4px; padding-top:8px; border-top:1px solid var(--cz-border); }

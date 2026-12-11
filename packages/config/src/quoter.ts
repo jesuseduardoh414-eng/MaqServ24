@@ -334,6 +334,19 @@ export type CamionTriturado = z.infer<typeof camionSchema>;
 // Partidas (lo que el usuario arma)
 // ---------------------------------------------------------------------------
 
+/**
+ * EL TEXTO DE CADA RENGLÓN, A MANO (2026-12-10, el dueño: «todo lo que está
+ * fijo escrito se pueda editar», con la captura de «Flete Bulldozer · operador
+ * y diésel incluidos» y del concepto «RENTA DE RETROEXCAVADORA… (CON
+ * OPERACIÓN, INCLUYE DIÉSEL)»). Vacío = el de siempre. `concepto_flete` es el
+ * del renglón de flete que acompaña a la partida. Solo los escribe el enlace;
+ * lo que manda el sitio los pierde (`partidasPublicas`).
+ */
+const textosDePartida = {
+  concepto: z.string().max(200).optional(),
+  concepto_flete: z.string().max(200).optional(),
+};
+
 export const partidaMaquinariaSchema = z.discriminatedUnion('tipo', [
   z.object({
     tipo: z.literal('equipo'),
@@ -350,6 +363,7 @@ export const partidaMaquinariaSchema = z.discriminatedUnion('tipo', [
     flete: z.number().min(0).max(10_000_000).nullable().optional(),
     /** Equipo escrito a mano (id `custom`, 2026-12-10): el que no está en la lista. Trae su nombre. */
     nombre: z.string().max(120).optional(),
+    ...textosDePartida,
   }),
   z.object({
     tipo: z.literal('servicio'),
@@ -370,6 +384,7 @@ export const partidaMaquinariaSchema = z.discriminatedUnion('tipo', [
     cantidad: z.number().int().min(1).max(100_000).default(1),
     /** A qué zona se lleva (servicios con precio por zona, 2026-10-29). Sale del municipio de la obra. */
     zona: z.string().max(40).optional(),
+    concepto: textosDePartida.concepto,
   }),
 ]);
 
@@ -384,11 +399,13 @@ export const partidaTrituradosSchema = z.discriminatedUnion('tipo', [
     flete_zona: z.string().max(120).optional(),
     /** Pedido grande (2026-11-03): en qué camión (`camiones`) se entrega. El flete sale de su precio en la zona. */
     camion: z.string().max(20).optional(),
+    ...textosDePartida,
   }),
   z.object({
     tipo: z.literal('banco'),
     precio_m3: z.number().min(0).max(1_000_000).default(0),
     m3: z.number().min(0).max(1_000_000).default(0),
+    concepto: textosDePartida.concepto,
   }),
   z.object({
     tipo: z.literal('zona'),
@@ -397,6 +414,7 @@ export const partidaTrituradosSchema = z.discriminatedUnion('tipo', [
     viajes: z.number().int().min(1).max(999).default(1),
     /** Precio por viaje negociado SOLO para esta cotización (2026-10-23). 0 o vacío = el de la tabla de zonas. */
     precio: z.number().min(0).max(10_000_000).optional(),
+    concepto: textosDePartida.concepto,
   }),
 ]);
 
@@ -459,6 +477,12 @@ export interface RenglonCotizacion {
   detalle?: string;
   /** Pedido a la medida sin precio todavía (2026-11-06): importe 0, el documento dice «Por cotizar». */
   porCotizar?: boolean;
+  /**
+   * De qué partida salió: su posición en la lista que se calculó (2026-12-10).
+   * Con ella el enlace sabe a qué partida le toca el texto que se edita en el
+   * documento (`concepto`, o `concepto_flete` en un renglón de flete).
+   */
+  partida?: number;
 }
 
 /** ¿Le falta precio a algo? Entonces no se le puede mandar al cliente como cotización. */
@@ -772,6 +796,33 @@ export function conceptoAMano(nombre: string, entrega?: string | null): string {
   return `${nombre} · ${e === 'Recoge en planta' ? e : `entrega en ${e}`}`.toUpperCase();
 }
 
+/*
+ * LOS TEXTOS DE SIEMPRE de cada renglón (2026-12-10). Se pueden cambiar en
+ * cada cotización del enlace (`concepto` / `concepto_flete` de la partida);
+ * estos son los que salen si no se escribió nada. La pantalla los usa para
+ * enseñar el texto antes de editarlo.
+ */
+export const conceptoRenta = (eq: { nombre: string }): string =>
+  `RENTA DE ${eq.nombre.toUpperCase()} ( CON OPERACIÓN, INCLUYE DIÉSEL )`;
+
+export const conceptoFleteEquipo = (eq: { nombre: string; flete_tipo: string }, aMano: boolean): string =>
+  aMano ? `FLETE DE ${eq.nombre.toUpperCase()} A OBRA (IDA Y VUELTA)` : `FLETE ${eq.flete_tipo.toUpperCase()} A OBRA (IDA Y VUELTA)`;
+
+export function conceptoServicio(sv: { nombre: string; cond?: string }, zona?: { nombre: string } | null): string {
+  const base = sv.cond === 'retiro' ? `${sv.nombre.toUpperCase()} (TIRO LIBRE)` : sv.nombre.toUpperCase();
+  return zona ? `${base} · ${zona.nombre.toUpperCase()}` : base;
+}
+
+/**
+ * El texto escrito a mano o, vacío, el de siempre. En mayúsculas, como todos
+ * los conceptos del documento: escrito desde el teléfono (que pone minúscula)
+ * se vería disparejo junto a los demás.
+ */
+export function textoDelRenglon(escrito: string | null | undefined, deSiempre: string): string {
+  const t = (escrito ?? '').trim();
+  return t ? t.toLocaleUpperCase('es-MX') : deSiempre;
+}
+
 export function calcularMaquinaria(
   cat: CatalogoMaquinaria,
   partidas: PartidaMaquinaria[],
@@ -784,7 +835,7 @@ export function calcularMaquinaria(
   let servicios = 0;
   let fletes = 0;
 
-  for (const p of partidas) {
+  for (const [partida, p] of partidas.entries()) {
     if (p.tipo === 'equipo') {
       const c = calcularEquipo(cat, p);
       if (!c.eq || !c.activo) continue;
@@ -802,25 +853,25 @@ export function calcularMaquinaria(
         clase: 'equipo',
         id: c.eq.id,
         nombre: c.eq.nombre,
-        concepto: `RENTA DE ${c.eq.nombre.toUpperCase()} ( CON OPERACIÓN, INCLUYE DIÉSEL )`,
+        concepto: textoDelRenglon(p.concepto, conceptoRenta(c.eq)),
         unidad,
         cantidad,
         pu,
         importe: r2(c.tiempo),
         detalle: [c.notaMinimo ?? 'Por hora', c.cantidad > 1 ? `${c.cantidad} equipos` : ''].filter(Boolean).join(' · '),
+        partida,
       });
       // Flete apagado (2026-10-29): sin renglón, en vez de un flete en $0.
       // El escrito a mano (2026-12-10): solo si se le escribió flete.
       if (c.aMano ? c.flete > 0 : cobraFlete(cat)) renglones.push({
         clase: 'flete',
         id: c.eq.id,
-        concepto: c.aMano
-          ? `FLETE DE ${c.eq.nombre.toUpperCase()} A OBRA (IDA Y VUELTA)`
-          : `FLETE ${c.eq.flete_tipo.toUpperCase()} A OBRA (IDA Y VUELTA)`,
+        concepto: textoDelRenglon(p.concepto_flete, conceptoFleteEquipo(c.eq, c.aMano)),
         unidad: 'SERV',
         cantidad: c.cantidad,
         pu: r2(c.fleteUnit),
         importe: r2(c.flete),
+        partida,
       });
     } else {
       const sv = servicioDe(cat, p.id);
@@ -844,12 +895,13 @@ export function calcularMaquinaria(
             clase: 'servicio',
             id: SERVICIO_A_MANO,
             nombre,
-            concepto: conceptoAMano(nombre, p.entrega),
+            concepto: textoDelRenglon(p.concepto, conceptoAMano(nombre, p.entrega)),
             unidad: (p.unidad || 'servicio').toUpperCase(),
             cantidad,
             pu: 0,
             importe: 0,
             porCotizar: true,
+            partida,
           });
           continue;
         }
@@ -858,11 +910,12 @@ export function calcularMaquinaria(
           clase: 'servicio',
           id: SERVICIO_A_MANO,
           nombre,
-          concepto: conceptoAMano(nombre, p.entrega),
+          concepto: textoDelRenglon(p.concepto, conceptoAMano(nombre, p.entrega)),
           unidad: (p.unidad || 'servicio').toUpperCase(),
           cantidad,
           pu: r2(precio),
           importe: r2(precio * cantidad),
+          partida,
         });
         continue;
       }
@@ -879,7 +932,7 @@ export function calcularMaquinaria(
       const zona = porZona(sv) ? zonaPrecioDe(cat, p.zona) : null;
       const precio = decimal(p.precio && Number(p.precio) > 0 ? p.precio : precioDeServicio(cat, sv, p.zona) ?? 0);
       const importe = precio * cantidad;
-      const concepto = sv.cond === 'retiro' ? `${sv.nombre.toUpperCase()} (TIRO LIBRE)` : sv.nombre.toUpperCase();
+      const concepto = textoDelRenglon(p.concepto, conceptoServicio(sv, zona));
       if (importe <= 0) {
         /**
          * SIN PRECIO DE LISTA (2026-11-18, el acarreo de 30 m³ nace así): sale
@@ -888,7 +941,7 @@ export function calcularMaquinaria(
          * zona y no tiene zona sigue sin salir (la pantalla y la API la piden).
          */
         if (!porZona(sv)) {
-          renglones.push({ clase: 'servicio', id: sv.id, nombre: sv.nombre, concepto, unidad: (sv.unidad || 'viaje').toUpperCase(), cantidad, pu: 0, importe: 0, porCotizar: true });
+          renglones.push({ clase: 'servicio', id: sv.id, nombre: sv.nombre, concepto, unidad: (sv.unidad || 'viaje').toUpperCase(), cantidad, pu: 0, importe: 0, porCotizar: true, partida });
         }
         continue;
       }
@@ -897,11 +950,12 @@ export function calcularMaquinaria(
         clase: 'servicio',
         id: sv.id,
         nombre: sv.nombre,
-        concepto: zona ? `${concepto} · ${zona.nombre.toUpperCase()}` : concepto,
+        concepto,
         unidad: (sv.unidad || 'viaje').toUpperCase(),
         cantidad,
         pu: r2(precio),
         importe: r2(importe),
+        partida,
       });
     }
   }
@@ -1103,7 +1157,7 @@ export function calcularTriturados(
   let materiales = 0;
   let fletes = 0;
 
-  for (const p of partidas) {
+  for (const [partida, p] of partidas.entries()) {
     if (p.tipo === 'material') {
       const prod = productoDe(cat, p.id);
       // `id: 'custom'` es el material que el usuario nombra a mano: no está en
@@ -1124,12 +1178,13 @@ export function calcularTriturados(
         clase: 'material',
         id: p.id,
         nombre,
-        concepto: enObra ? `${nombre.toUpperCase()} · PUESTA EN OBRA${camionCal ? ` EN ${camionCal.nombre.toUpperCase()}` : ''}` : nombre.toUpperCase(),
+        concepto: textoDelRenglon(p.concepto, enObra ? `${nombre.toUpperCase()} · PUESTA EN OBRA${camionCal ? ` EN ${camionCal.nombre.toUpperCase()}` : ''}` : nombre.toUpperCase()),
         unidad: 'TON',
         cantidad: ton,
         pu: r2(precioTon),
         importe: r2(importe),
         ...(enObra && ton > pedidas ? { detalle: `Mínimo ${ton} ton (pidió ${pedidas})` } : {}),
+        partida,
       });
       if (enObra) continue;
       // Pedido grande: el flete por tonelada que se escribió en la cotización.
@@ -1143,13 +1198,14 @@ export function calcularTriturados(
         fletes += importeFlete;
         renglones.push({
           clase: 'flete',
-          concepto: camion
+          concepto: textoDelRenglon(p.concepto_flete, camion
             ? `FLETE EN ${camion.nombre.toUpperCase()}${etiqueta ? ` · ${etiqueta.toUpperCase()}` : ''}`
-            : etiqueta ? `FLETE ${etiqueta.toUpperCase()}` : 'FLETE A OBRA',
+            : etiqueta ? `FLETE ${etiqueta.toUpperCase()}` : 'FLETE A OBRA'),
           unidad: 'TON',
           cantidad: ton,
           pu: r2(fleteTon),
           importe: r2(importeFlete),
+          partida,
         });
       }
     } else if (p.tipo === 'banco') {
@@ -1162,11 +1218,12 @@ export function calcularTriturados(
       renglones.push({
         clase: 'banco',
         nombre: b.nombre,
-        concepto: `${b.nombre.toUpperCase()} (INCLUYE FLETE)`,
+        concepto: textoDelRenglon(p.concepto, `${b.nombre.toUpperCase()} (INCLUYE FLETE)`),
         unidad: b.unidad || 'M3',
         cantidad: m3,
         pu: r2(precio),
         importe: r2(importe),
+        partida,
       });
     } else {
       const z = zonaDe(cat, p.zona_id);
@@ -1180,12 +1237,13 @@ export function calcularTriturados(
         clase: 'zona',
         id: `${z.id}:${prod.id}`,
         nombre: prod.nombre,
-        concepto: `${prod.nombre.toUpperCase()} · ${z.nombre}`,
+        concepto: textoDelRenglon(p.concepto, `${prod.nombre.toUpperCase()} · ${z.nombre}`),
         unidad: cat.unidad_zona || 'VIAJE',
         cantidad: viajes,
         pu: r2(precio),
         importe: r2(importe),
         detalle: cat.nota_zona,
+        partida,
       });
     }
   }
@@ -1211,12 +1269,25 @@ export function calcularCotizacion(
   opciones: Partial<OpcionesCotizador> = {},
 ): CalculoCotizacion {
   if (catalogo.tipo === 'triturados') return calcularTriturados(catalogo, partidas as PartidaTriturados[], opciones);
-  const calc = calcularMaquinaria(catalogo, partidas.filter((p) => !esDeTriturados(p)) as PartidaMaquinaria[], opciones);
+  // Cada motor numera las partidas que recibe; aquí vuelven a su lugar en la lista completa.
+  const posMaq = posiciones(partidas, (p) => !esDeTriturados(p));
+  const calc = enSuLugar(calcularMaquinaria(catalogo, posMaq.map((i) => partidas[i]) as PartidaMaquinaria[], opciones), posMaq);
   const tri = (catalogo as CatalogoCombinado).triturados;
-  const deTriturados = partidas.filter(esDeTriturados);
-  if (!tri || !deTriturados.length) return calc;
+  const posTri = posiciones(partidas, esDeTriturados);
+  if (!tri || !posTri.length) return calc;
   // Combinada: la maquinaria siempre lleva IVA, así que los triturados también.
-  return juntarCalculos(calc, calcularTriturados(tri, deTriturados, { con_iva: true }), catalogo.iva);
+  const calcTri = enSuLugar(calcularTriturados(tri, posTri.map((i) => partidas[i]) as PartidaTriturados[], { con_iva: true }), posTri);
+  return juntarCalculos(calc, calcTri, catalogo.iva);
+}
+
+/** Las posiciones de las partidas que cumplen. */
+function posiciones(partidas: PartidaCotizador[], cumple: (p: PartidaCotizador) => boolean): number[] {
+  return partidas.flatMap((p, i) => (cumple(p) ? [i] : []));
+}
+
+/** Los renglones de un cálculo hecho con parte de las partidas, con la posición de cada una en la lista completa. */
+function enSuLugar(calc: CalculoCotizacion, pos: number[]): CalculoCotizacion {
+  return { ...calc, renglones: calc.renglones.map((r) => (r.partida === undefined ? r : { ...r, partida: pos[r.partida] })) };
 }
 
 /** Dos cálculos en un documento: renglones uno tras otro, un solo subtotal, un IVA y las condiciones de los dos. */

@@ -278,7 +278,7 @@ export function documentoCuerpo(d: DatosDocumento): string {
       <div class="czdoc-co"><b>${esc(empresa.nombre)}</b>${datosEmpresa}</div>
     </div>
     <div class="czdoc-meta">${meta}</div>
-    <p class="czdoc-greet">${esc(d.saludo)}</p>
+    ${(d.saludo ?? '').trim() ? `<p class="czdoc-greet">${esc(d.saludo)}</p>` : ''}
     <table><thead><tr>${encabezados}</tr></thead><tbody>${filas}</tbody></table>
     ${detalle}
     ${totales}

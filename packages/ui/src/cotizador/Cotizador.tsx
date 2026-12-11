@@ -68,6 +68,7 @@ import {
   type PuntoObra,
 } from './estado';
 import { PasoDuracion, PasoEquipos, PasoServicios, ServicioAMano } from './pasos-maquinaria';
+import { condicionesConTextos, TextosDelDocumento, type TextoDeRenglon, type TextosDoc } from './textos-documento';
 import { CategoriaAMano, unidadDeProducto, type ProductoALaMedida } from './categorias';
 import { AjustesDelTotal, Facturacion, PasoPedido, entregaDecidida, zonaDelMunicipio } from './pasos-triturados';
 
@@ -200,6 +201,18 @@ const A_MANO_SUELTOS = '__a-mano';
 const PASOS = [{ clave: 'armar' }, { clave: 'resumen' }] as const;
 
 /**
+ * Al cambiar de equipo, material, zona o camión, el texto escrito a mano para
+ * esa línea se quita (2026-12-10): hablaba del de antes («RENTA DE BULLDOZER
+ * D5…» ya no es el D6 que se acaba de elegir). Vuelve el de siempre.
+ */
+const CAMBIAN_EL_TEXTO = ['id', 'productoId', 'zonaId', 'camion', 'zona'];
+function textoViejo(l: LineaCotizador, patch: Record<string, unknown>): { concepto?: undefined; conceptoFlete?: undefined } {
+  const antes = l as unknown as Record<string, unknown>;
+  const cambia = CAMBIAN_EL_TEXTO.some((k) => k in patch && patch[k] !== antes[k]);
+  return cambia && (antes.concepto !== undefined || antes.conceptoFlete !== undefined) ? { concepto: undefined, conceptoFlete: undefined } : {};
+}
+
+/**
  * EL COTIZADOR.
  *
  * Un solo componente para las dos apps y los dos cotizadores. Lo que cambia
@@ -258,6 +271,14 @@ export function Cotizador({ catalogo, variante, inicial, lineasIniciales, empres
   const preciosEnPasos = verPrecios;
   const editarPrecios = esPanel;
   const preciosAlFinal = verPrecios && !preciosEnPasos;
+  /**
+   * LOS TEXTOS DEL DOCUMENTO, A MANO (2026-12-10, el dueño: «todo lo que está
+   * fijo escrito se pueda editar»): el de cada renglón (en su tarjeta o en el
+   * documento), el título, la entrada y las condiciones. Solo en el enlace,
+   * que no guarda: el documento que sale es el que se ve.
+   */
+  const editarTextos = editarPrecios && soloPrecios;
+  const [textosDoc, setTextosDoc] = useState<TextosDoc>({});
 
   const [paso, setPaso] = useState(0);
   const [ctx, setCtx] = useState<ContextoCotizador>({ ...CONTEXTO_VACIO, ...inicial });
@@ -310,7 +331,7 @@ export function Cotizador({ catalogo, variante, inicial, lineasIniciales, empres
   const agregar = (l: LineaCotizador) => setLineas((prev) => [...prev, l]);
   const quitar = (uid: number) => setLineas((prev) => prev.filter((l) => l.uid !== uid));
   const actualizar = (uid: number, patch: Record<string, unknown>) =>
-    setLineas((prev) => prev.map((l) => (l.uid === uid ? ({ ...l, ...patch } as LineaCotizador) : l)));
+    setLineas((prev) => prev.map((l) => (l.uid === uid ? ({ ...l, ...patch, ...textoViejo(l, patch) } as LineaCotizador) : l)));
 
   /**
    * Elegir / quitar desde la tarjeta del catálogo.
@@ -510,6 +531,7 @@ export function Cotizador({ catalogo, variante, inicial, lineasIniciales, empres
               lineas={lineas as LineaMaquinaria[]}
               mostrarPrecios={preciosEnPasos}
               editarPrecios={editarPrecios}
+              editarTextos={editarTextos}
               actualizar={(uid, patch) => actualizar(uid, patch as Partial<LineaEquipo>)}
               quitar={quitar}
             />
@@ -588,6 +610,7 @@ export function Cotizador({ catalogo, variante, inicial, lineasIniciales, empres
         lineas={lineas.filter((l) => l.tipo === 'servicio' && ids.has(l.id)) as LineaMaquinaria[]}
         mostrarPrecios={preciosEnPasos}
         editarPrecios={editarPrecios}
+        editarTextos={editarTextos}
         municipio={ctx.municipio}
         elegirZona={esPanel}
         alternar={(id) => alternar(esServicio(id), () => lineaDeServicio(catalogo as CatalogoMaquinaria, id))}
@@ -653,7 +676,7 @@ export function Cotizador({ catalogo, variante, inicial, lineasIniciales, empres
   const [archivo, setArchivo] = useState<File | null>(null);
   const [avisoPdf, setAvisoPdf] = useState<string | null>(null);
   const enElUltimo = paso === pasos.length - 1;
-  const huellaDoc = soloPrecios && enElUltimo ? JSON.stringify([calcVista.renglones, calcVista.total, calcVista.con_iva, ctx]) : '';
+  const huellaDoc = soloPrecios && enElUltimo ? JSON.stringify([calcVista.renglones, calcVista.total, calcVista.con_iva, ctx, textosDoc]) : '';
   useEffect(() => {
     setArchivo(null);
     setAvisoPdf(null);
@@ -692,8 +715,42 @@ export function Cotizador({ catalogo, variante, inicial, lineasIniciales, empres
   }
 
   // ---- documento ----
+  /** Lo de siempre; lo escrito a mano en el enlace (`textosDoc`) va encima. */
+  const tituloBase = titulo ?? tituloDe(catalogo, partidas, categoriasExtra);
+  // Solo agua o solo block no es "renta de maquinaria" (2026-11-02).
+  const saludoBase = saludoDe(catalogo, partidas);
+  // En el acceso directo no se pide la ubicación: su documento no la menciona (2026-10-30).
+  const calcBase = sinUbicacion ? sinFraseDeMapas(calcVista) : calcVista;
+
+  /**
+   * Los renglones del documento con su texto editable (2026-12-10): cada uno
+   * sabe de qué partida salió, y su texto se guarda en esa línea (el del flete
+   * aparte). Lo pedido a la medida que llega de fuera no es una línea: no sale.
+   */
+  const renglonesEditables: TextoDeRenglon[] = [];
+  if (editarTextos) {
+    let n = 0;
+    let ultimo = '';
+    for (const [i, r] of calcBase.renglones.entries()) {
+      const esFlete = r.clase === 'flete';
+      if (!esFlete) { n += 1; ultimo = r.nombre ?? ''; }
+      const l = r.partida !== undefined ? lineas[r.partida] : undefined;
+      if (!l) continue;
+      const campo = esFlete ? 'conceptoFlete' : 'concepto';
+      const escrito = (l as { concepto?: string; conceptoFlete?: string })[campo];
+      renglonesEditables.push({
+        clave: `${l.uid}:${campo}:${i}`,
+        etiqueta: esFlete ? `Flete${ultimo ? ` · ${ultimo}` : ''}` : `${n}. ${r.nombre ?? 'Renglón'}`,
+        escrito,
+        // Con texto propio, el de siempre no se enseña: el campo trae lo escrito.
+        deSiempre: r.concepto,
+        poner: (v) => actualizar(l.uid, { [campo]: v }),
+      });
+    }
+  }
+
   const datosDoc = (folio: string): DatosDocumento => ({
-    titulo: titulo ?? tituloDe(catalogo, partidas, categoriasExtra),
+    titulo: textosDoc.titulo?.trim() || tituloBase,
     folio,
     cliente: ctx.cliente,
     obra: ctx.obra,
@@ -702,10 +759,9 @@ export function Cotizador({ catalogo, variante, inicial, lineasIniciales, empres
     notas: [ctx.notas.trim(), notasExtra].filter(Boolean).join('\n\n'),
     empresa: catalogo.empresa,
     firma: catalogo.firma,
-    // Solo agua o solo block no es "renta de maquinaria" (2026-11-02).
-    saludo: saludoDe(catalogo, partidas),
-    // En el acceso directo no se pide la ubicación: su documento no la menciona (2026-10-30).
-    calc: sinUbicacion ? sinFraseDeMapas(calcVista) : calcVista,
+    // La entrada borrada a mano va vacía: el documento sale sin ella.
+    saludo: textosDoc.saludo ?? saludoBase,
+    calc: textosDoc.condiciones ? { ...calcBase, condiciones: condicionesConTextos(calcBase.condiciones, textosDoc) } : calcBase,
     // Cuándo y dónde (2026-10-23): lo que el cliente pidió para su obra.
     ...(ctx.fecha || ctx.direccion || ubicacionValida
       ? {
@@ -753,6 +809,7 @@ export function Cotizador({ catalogo, variante, inicial, lineasIniciales, empres
     setNuevo(null);
     setForma(null);
     setCtx({ ...CONTEXTO_VACIO, ...inicial });
+    setTextosDoc({});
     setPaso(0);
     setError(null);
   }
@@ -917,6 +974,17 @@ export function Cotizador({ catalogo, variante, inicial, lineasIniciales, empres
                   )}
                 </Campo>
               </div>
+
+              {editarTextos ? (
+                <TextosDelDocumento
+                  titulo={tituloBase}
+                  saludo={saludoBase}
+                  renglones={renglonesEditables}
+                  condiciones={calcBase.condiciones}
+                  textos={textosDoc}
+                  poner={setTextosDoc}
+                />
+              ) : null}
 
               {soloPrecios ? (
                 <div className="cz-compartir">

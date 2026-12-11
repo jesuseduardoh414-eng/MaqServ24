@@ -1,9 +1,9 @@
 'use client';
 
-import { useId, useState, type ReactNode } from 'react';
-import { Check, Plus, X } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Check, Pencil, Plus, RotateCcw, X } from 'lucide-react';
 import { IconoCotizador } from './iconos';
-import { ShInput, ShLabel } from '../shadcn/input';
+import { ShInput, ShLabel, ShTextarea } from '../shadcn/input';
 
 /**
  * Etiqueta + control.
@@ -248,6 +248,84 @@ export function Tarjeta({
   );
 }
 
+/**
+ * Un renglón del documento cuyo texto se puede cambiar en esta cotización
+ * (2026-12-10, el dueño: «todo lo que está fijo escrito se pueda editar»).
+ */
+export interface TextoDeLinea {
+  /** Qué renglón es: «Renta», «Flete»… */
+  etiqueta: string;
+  /** Lo escrito a mano. `undefined` = el de siempre. */
+  escrito: string | undefined;
+  /** El texto de siempre, el que sale si no se escribe nada. */
+  deSiempre: string;
+  /** `undefined` vuelve al de siempre. */
+  poner: (v: string | undefined) => void;
+}
+
+/** Lo que sale en el documento: lo escrito (en mayúsculas, como los demás conceptos) o el de siempre. */
+const textoQueSale = (t: TextoDeLinea) => (t.escrito?.trim() ? t.escrito.trim().toLocaleUpperCase('es-MX') : t.deSiempre);
+
+/**
+ * El campo de un texto del documento. Enseña lo que va a salir y se escribe
+ * encima. Borrado, el documento vuelve al de siempre; «Volver al texto
+ * original» quita lo escrito.
+ */
+export function TextoEditable({
+  label,
+  valor,
+  editado,
+  poner,
+  original,
+  filas = 2,
+  mayusculas = false,
+  maximo = 200,
+  help,
+  vacioEsOriginal = false,
+}: {
+  label: string;
+  valor: string;
+  editado: boolean;
+  poner: (v: string) => void;
+  original: () => void;
+  /** 1 = campo de una línea. */
+  filas?: number;
+  /** Los conceptos de la tabla van en mayúsculas: el campo ya los enseña así. */
+  mayusculas?: boolean;
+  maximo?: number;
+  help?: string;
+  /** Al salir del campo vacío, vuelve el texto de siempre (el documento ya lo usa). */
+  vacioEsOriginal?: boolean;
+}) {
+  const alSalir = () => { if (vacioEsOriginal && editado && !valor.trim()) original(); };
+  // Crece con su texto (2026-12-10): en el teléfono, la entrada y las condiciones se cortaban a media frase.
+  const area = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const t = area.current;
+    if (!t) return;
+    t.style.height = 'auto';
+    t.style.height = `${t.scrollHeight + 2}px`;
+  }, [valor]);
+  return (
+    <Campo label={label} ancho="full" help={help}>
+      {(id) => (
+        <div className="cz-texto" data-mayus={mayusculas ? '1' : undefined}>
+          {filas === 1 ? (
+            <ShInput id={id} value={valor} maxLength={maximo} onChange={(e) => poner(e.target.value)} onBlur={alSalir} />
+          ) : (
+            <ShTextarea ref={area} id={id} rows={filas} value={valor} maxLength={maximo} onChange={(e) => poner(e.target.value)} onBlur={alSalir} />
+          )}
+          {editado ? (
+            <button type="button" className="cz-original" onClick={original}>
+              <RotateCcw className="size-3.5" aria-hidden /> Volver al texto original
+            </button>
+          ) : null}
+        </div>
+      )}
+    </Campo>
+  );
+}
+
 /** Contenedor de una partida del carrito, con su desglose de dinero abajo. */
 export function Linea({
   icono,
@@ -257,6 +335,7 @@ export function Linea({
   onQuitar,
   children,
   dinero,
+  textos,
 }: {
   icono: string;
   titulo: ReactNode;
@@ -265,7 +344,16 @@ export function Linea({
   onQuitar: () => void;
   children: ReactNode;
   dinero?: ReactNode;
+  /**
+   * Los renglones que esta partida pone en el documento, con su texto
+   * editable (2026-12-10). Con ellos la nota gris se toca (✎) y abre los campos.
+   */
+  textos?: TextoDeLinea[];
 }) {
+  const [abierto, setAbierto] = useState(false);
+  // Con un texto propio, la nota enseña ese: lo que dice la tarjeta es lo que sale en el documento.
+  const propio = textos?.find((t) => t.escrito?.trim());
+  const notaVista = propio ? textoQueSale(propio) : nota;
   return (
     <div className="cz-line">
       <div className="cz-line-h">
@@ -274,13 +362,41 @@ export function Linea({
         </span>
         <span className="nm">
           <b>{titulo}</b>
-          {nota ? <span>{nota}</span> : null}
+          {textos?.length ? (
+            <button
+              type="button"
+              className="cz-nota-ed"
+              aria-expanded={abierto}
+              title="Cambiar cómo sale en la cotización"
+              onClick={() => setAbierto((a) => !a)}
+            >
+              <span>{notaVista || 'Texto en la cotización'}</span>
+              <Pencil className="size-3.5" aria-hidden />
+            </button>
+          ) : nota ? <span>{nota}</span> : null}
         </span>
         {insignia ? <span className="cz-tier">{insignia}</span> : null}
         <button type="button" className="cz-rm" aria-label="Quitar partida" onClick={onQuitar}>
           <X className="size-4" />
         </button>
       </div>
+      {abierto && textos?.length ? (
+        <div className="cz-textos">
+          <p className="cz-help">Así sale en la cotización. Escribe encima lo que quieras que diga; si lo borras, sale el texto de siempre.</p>
+          {textos.map((t) => (
+            <TextoEditable
+              key={t.etiqueta}
+              label={t.etiqueta}
+              valor={t.escrito ?? t.deSiempre}
+              editado={t.escrito !== undefined}
+              poner={(v) => t.poner(v)}
+              original={() => t.poner(undefined)}
+              mayusculas
+              vacioEsOriginal
+            />
+          ))}
+        </div>
+      ) : null}
       <div className="cz-ctrl">{children}</div>
       {dinero ? <div className="cz-money">{dinero}</div> : null}
     </div>

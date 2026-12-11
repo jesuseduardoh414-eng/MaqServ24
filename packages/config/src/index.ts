@@ -233,6 +233,10 @@ export {
   equipoAMano,
   ENTREGAS_A_MANO,
   conceptoAMano,
+  conceptoRenta,
+  conceptoFleteEquipo,
+  conceptoServicio,
+  textoDelRenglon,
   pagoSchema,
 } from './quoter';
 export {

@@ -33,6 +33,9 @@ export interface LineaEquipo {
   flete?: number | null;
   /** «Otro equipo» (id `custom`, 2026-12-10): el nombre que se escribió. */
   nombre?: string;
+  /** El texto de la renta y el del flete en el documento, escritos a mano (2026-12-10). Vacío = el de siempre. */
+  concepto?: string;
+  conceptoFlete?: string;
 }
 
 export interface LineaServicio {
@@ -50,6 +53,8 @@ export interface LineaServicio {
   categoria?: string;
   /** Escrito a mano (2026-11-10): cómo se entrega (planta, torton, tráiler, a granel u otra). Vacío = no se dice. */
   entrega?: string;
+  /** Su texto en el documento, escrito a mano (2026-12-10). Vacío = el de siempre. */
+  concepto?: string;
 }
 
 export interface LineaMaterial {
@@ -64,6 +69,9 @@ export interface LineaMaterial {
   fleteZona: string;
   /** Pedido grande (2026-11-03): 'tolva' o 'full'. Vacío en planta. */
   camion: string;
+  /** El texto del material y el de su flete en el documento, escritos a mano (2026-12-10). */
+  concepto?: string;
+  conceptoFlete?: string;
 }
 
 export interface LineaBanco {
@@ -71,6 +79,7 @@ export interface LineaBanco {
   tipo: 'banco';
   precioM3: string;
   m3: string;
+  concepto?: string;
 }
 
 export interface LineaZona {
@@ -81,6 +90,7 @@ export interface LineaZona {
   viajes: number;
   /** Precio por viaje negociado desde el desglose de Solicitudes (2026-10-23). Se conserva al volver a cotizar. */
   precio?: number | null;
+  concepto?: string;
 }
 
 export type LineaMaquinaria = LineaEquipo | LineaServicio;
@@ -252,72 +262,87 @@ export function lineasDePrellenado(
  * podrían diferir en un decimal — y ese decimal es una queja del cliente.
  */
 export function aPartidas(lineas: LineaCotizador[]): PartidaCotizador[] {
-  return lineas.map((l): PartidaCotizador => {
-    switch (l.tipo) {
-      case 'equipo':
-        return {
-          tipo: 'equipo',
-          id: l.id,
-          dias: l.dias,
-          horas: l.horas,
-          cantidad: l.cantidad,
-          precio_hora: num(l.precioHora) || null,
-          ...(l.flete ? { flete: l.flete } : {}),
-          ...(l.id === EQUIPO_A_MANO ? { nombre: (l.nombre ?? '').trim() } : {}),
-        };
-      case 'servicio':
-        return {
-          tipo: 'servicio', id: l.id, precio: num(l.precio), cantidad: l.cantidad,
-          ...(l.zona ? { zona: l.zona } : {}),
-          ...(l.id === SERVICIO_A_MANO ? { nombre: l.nombre.trim(), unidad: l.unidad || 'servicio', ...(l.categoria ? { categoria: l.categoria } : {}), ...(l.entrega?.trim() ? { entrega: l.entrega.trim() } : {}) } : {}),
-        };
-      case 'material':
-        return {
-          tipo: 'material',
-          id: l.id,
-          nombre: l.nombre.trim(),
-          precio: num(l.precio),
-          toneladas: num(l.toneladas),
-          flete_ton: l.fleteTon,
-          flete_zona: l.fleteZona.trim(),
-          ...(l.camion ? { camion: l.camion } : {}),
-        };
-      case 'banco':
-        return { tipo: 'banco', precio_m3: num(l.precioM3), m3: num(l.m3) };
-      case 'zona':
-      default:
-        return { tipo: 'zona', zona_id: l.zonaId, producto_id: l.productoId, viajes: l.viajes, ...(l.precio ? { precio: l.precio } : {}) };
-    }
-  });
+  return lineas.map((l): PartidaCotizador => ({ ...aPartida(l), ...textosDe(l) }) as PartidaCotizador);
+}
+
+/** Los textos escritos a mano de la línea (2026-12-10): solo los que tienen algo. */
+function textosDe(l: LineaCotizador): { concepto?: string; concepto_flete?: string } {
+  const c = l.concepto?.trim();
+  const f = 'conceptoFlete' in l ? l.conceptoFlete?.trim() : undefined;
+  return { ...(c ? { concepto: c } : {}), ...(f ? { concepto_flete: f } : {}) };
+}
+
+function aPartida(l: LineaCotizador): PartidaCotizador {
+  switch (l.tipo) {
+    case 'equipo':
+      return {
+        tipo: 'equipo',
+        id: l.id,
+        dias: l.dias,
+        horas: l.horas,
+        cantidad: l.cantidad,
+        precio_hora: num(l.precioHora) || null,
+        ...(l.flete ? { flete: l.flete } : {}),
+        ...(l.id === EQUIPO_A_MANO ? { nombre: (l.nombre ?? '').trim() } : {}),
+      };
+    case 'servicio':
+      return {
+        tipo: 'servicio', id: l.id, precio: num(l.precio), cantidad: l.cantidad,
+        ...(l.zona ? { zona: l.zona } : {}),
+        ...(l.id === SERVICIO_A_MANO ? { nombre: l.nombre.trim(), unidad: l.unidad || 'servicio', ...(l.categoria ? { categoria: l.categoria } : {}), ...(l.entrega?.trim() ? { entrega: l.entrega.trim() } : {}) } : {}),
+      };
+    case 'material':
+      return {
+        tipo: 'material',
+        id: l.id,
+        nombre: l.nombre.trim(),
+        precio: num(l.precio),
+        toneladas: num(l.toneladas),
+        flete_ton: l.fleteTon,
+        flete_zona: l.fleteZona.trim(),
+        ...(l.camion ? { camion: l.camion } : {}),
+      };
+    case 'banco':
+      return { tipo: 'banco', precio_m3: num(l.precioM3), m3: num(l.m3) };
+    case 'zona':
+    default:
+      return { tipo: 'zona', zona_id: l.zonaId, producto_id: l.productoId, viajes: l.viajes, ...(l.precio ? { precio: l.precio } : {}) };
+  }
 }
 
 /** Rehidrata una cotización guardada para volver a editarla. */
 export function aLineas(partidas: PartidaCotizador[]): LineaCotizador[] {
   return partidas.map((p): LineaCotizador => {
-    switch (p.tipo) {
-      case 'equipo':
-        return {
-          uid: nuevoUid(), tipo: 'equipo', id: p.id,
-          dias: p.dias ?? 0, horas: p.horas ?? 0, cantidad: p.cantidad ?? 1,
-          precioHora: p.precio_hora ? String(p.precio_hora) : '',
-          flete: p.flete ?? null,
-          ...(p.id === EQUIPO_A_MANO ? { nombre: p.nombre ?? '' } : {}),
-        };
-      case 'servicio':
-        return { uid: nuevoUid(), tipo: 'servicio', id: p.id, precio: p.precio ? String(p.precio) : '', cantidad: p.cantidad ?? 1, zona: p.zona ?? '', nombre: p.nombre ?? '', unidad: p.unidad ?? '', ...(p.categoria ? { categoria: p.categoria } : {}), ...(p.entrega ? { entrega: p.entrega } : {}) };
-      case 'material':
-        return {
-          uid: nuevoUid(), tipo: 'material', id: p.id, nombre: p.nombre ?? '',
-          precio: String(p.precio ?? ''), toneladas: String(p.toneladas ?? ''),
-          fleteTon: p.flete_ton ?? 0, fleteZona: p.flete_zona ?? '', camion: p.camion ?? '',
-        };
-      case 'banco':
-        return { uid: nuevoUid(), tipo: 'banco', precioM3: String(p.precio_m3 ?? ''), m3: String(p.m3 ?? '') };
-      case 'zona':
-      default:
-        return { uid: nuevoUid(), tipo: 'zona', zonaId: p.zona_id, productoId: p.producto_id, viajes: p.viajes ?? 1, precio: p.precio ?? null };
-    }
+    const t = p as { concepto?: string; concepto_flete?: string };
+    const textos = { ...(t.concepto ? { concepto: t.concepto } : {}), ...(t.concepto_flete && (p.tipo === 'equipo' || p.tipo === 'material') ? { conceptoFlete: t.concepto_flete } : {}) };
+    return { ...aLinea(p), ...textos } as LineaCotizador;
   });
+}
+
+function aLinea(p: PartidaCotizador): LineaCotizador {
+  switch (p.tipo) {
+    case 'equipo':
+      return {
+        uid: nuevoUid(), tipo: 'equipo', id: p.id,
+        dias: p.dias ?? 0, horas: p.horas ?? 0, cantidad: p.cantidad ?? 1,
+        precioHora: p.precio_hora ? String(p.precio_hora) : '',
+        flete: p.flete ?? null,
+        ...(p.id === EQUIPO_A_MANO ? { nombre: p.nombre ?? '' } : {}),
+      };
+    case 'servicio':
+      return { uid: nuevoUid(), tipo: 'servicio', id: p.id, precio: p.precio ? String(p.precio) : '', cantidad: p.cantidad ?? 1, zona: p.zona ?? '', nombre: p.nombre ?? '', unidad: p.unidad ?? '', ...(p.categoria ? { categoria: p.categoria } : {}), ...(p.entrega ? { entrega: p.entrega } : {}) };
+    case 'material':
+      return {
+        uid: nuevoUid(), tipo: 'material', id: p.id, nombre: p.nombre ?? '',
+        precio: String(p.precio ?? ''), toneladas: String(p.toneladas ?? ''),
+        fleteTon: p.flete_ton ?? 0, fleteZona: p.flete_zona ?? '', camion: p.camion ?? '',
+      };
+    case 'banco':
+      return { uid: nuevoUid(), tipo: 'banco', precioM3: String(p.precio_m3 ?? ''), m3: String(p.m3 ?? '') };
+    case 'zona':
+    default:
+      return { uid: nuevoUid(), tipo: 'zona', zonaId: p.zona_id, productoId: p.producto_id, viajes: p.viajes ?? 1, precio: p.precio ?? null };
+  }
 }
 
 /** Los datos de contacto y obra que acompañan a la cotización. */
